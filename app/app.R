@@ -140,16 +140,13 @@ downloadButton <- function(outputId, label = "Download", class = NULL, ...) {
 }
 
 # Interface utilisateur
+source("helpers_sdg.R")
 ui <- fluidPage(
   theme = bs_theme(version = 5),
+  shinyjs::useShinyjs(),
   # Importation du .css ministériel
   tags$head(
-    tags$link(rel = "stylesheet", href = paste0("theme-gouvernemental.css?v=", css_version)),
-    # Trousse SDG (sans grille) pour migration progressive depuis Bootstrap.
-    # On conserve Bootstrap temporairement pour éviter de briser les composants Shiny,
-    # puis on remappe les classes vers SDG via le script plus bas.
-    tags$link(rel = "stylesheet", href = "dist/css/qc-sdg-no-grid.min.css"),
-    tags$script(src = "dist/js/qc-sdg.min.js", defer = NA),
+    tags$link(rel = "stylesheet", href = "dist/css/qc-sdg.min.css"),
 
     # Pont de migration Bootstrap -> SDG (appliqué au DOM initial + contenu dynamique Shiny)
     tags$script(HTML("(function () {
@@ -520,6 +517,19 @@ ui <- fluidPage(
     .bg-light { background-color: var(--qc-color-grey-pale) !important; }
     .rounded { border-radius: 0 !important; }
 
+    /* Retirer le padding par défaut de Shiny fluidPage */
+    body {
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    .container, .container-fluid {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+
     .visually-hidden {
       position: absolute !important;
       width: 1px !important;
@@ -622,6 +632,12 @@ ui <- fluidPage(
       margin-bottom: 0 !important;
       padding-top: 0 !important;
       padding-bottom: 0 !important;
+    }
+
+    /* Réduire l'espace après le fileInput */
+    .sdg-info-compact {
+      margin-top: -0.8rem !important;
+      margin-bottom: 0 !important;
     }
 
     /* Ligne du nom de fichier sous le bouton Parcourir */
@@ -953,6 +969,60 @@ ui <- fluidPage(
         min-width: 0;
       }
     }
+
+    /* Agrandir la taille du texte dans les numericInput */
+    input[type='number'],
+    input[type='text'] {
+      font-size: var(--qc-font-size-md) !important;
+    }
+
+    /* Augmenter la taille du texte dans tous les selectInput */
+    select {
+      font-size: var(--qc-font-size-md) !important;
+    }
+
+    /* Texte normal pour les labels de checkboxInput */
+    .shiny-input-container label {
+      font-weight: var(--qc-font-weight-regular) !important;
+      font-size: var(--qc-font-size-md) !important;
+    }
+
+    /* Onglet de navigation désactivé */
+    .nav-onglet-desactive {
+      color: var(--qc-color-white) !important;
+      opacity: 0.5 !important;
+      cursor: not-allowed !important;
+      text-decoration: none !important;
+      padding-bottom: 10px;
+    }
+
+    /* h4 avec barre orange */
+    h4.qc-h4-with-underline::after {
+      content: '';
+      display: block;
+      margin: 0;
+      width: 4.8rem;
+      padding-top: .4rem;
+      border-bottom: 4px solid var(--qc-color-accent);
+    }
+
+    /* Animation spinner */
+    @keyframes spinner-border {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .spinner-border {
+      display: inline-block !important;
+      width: 5rem !important;
+      height: 5rem !important;
+      vertical-align: text-bottom;
+      border: 0.25em solid var(--qc-color-blue-piv);
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spinner-border 2s linear infinite !important;
+    }
+
     ")),
 
   ),
@@ -966,27 +1036,20 @@ ui <- fluidPage(
   # Header gouvernemental
   tags$header(
     div(
-  class = "qc-container-fluid piv py-3",
-      role = "banner",
-      #style = "font-family: var(--qc-font-family-header);",
-
-      div(
-        class = "app-container",
-        div(
-          class = "d-flex align-items-center",
+      class = "qc-container-fluid qc-bg-color-blue-piv py-3",
+      div(class = "qc-container",
+        div(class = "d-flex align-items-center",
           tags$a(
             href = "https://www.quebec.ca/",
             target = "_blank",
 
             tags$img(
               src = "signature-PIV.svg",
-              height = "50px"
+              height = "40px"
             )
           ),
-          p(
-            "Artemis‑2014",
-            class = "fs-3 text-white ms-3 header-title",
-            style = "font-family: var(--qc-font-family-header);"
+          p("Artemis‑2014",   class = "text-white ms-3 mb-0",
+
           )
         )
       )
@@ -994,10 +1057,9 @@ ui <- fluidPage(
   ),
   # Menu de navigation
     div(
-      class = "headline pt-3",
-      div(class = "app-container",
-
-          div(class = "d-flex align-items-center",
+      class = "qc-container-fluid qc-bg-color-blue-dark",
+      div(class = "qc-container",
+          div(class = "d-flex align-items-center pt-2",
               uiOutput("nav_menu")
           )
       )
@@ -1006,14 +1068,17 @@ ui <- fluidPage(
 
   # Contenu de la page
   div(
-    class = "app-container mt-5",
-    # Gérer coté server
-    uiOutput("main_content")
+    class = "qc-container-fluid px-0",
+    div(
+      class = "qc-container mt-5",
+      # Gérer coté server
+      uiOutput("main_content")
+    )
   ),
 
   # Footer
   div(
-    class = "app-container text-center py-3",
+    class = "qc-container text-center py-3",
 
     # Info version Artemis- Au dessus de la ligne grise
     div(class = "border-top pt-2 d-flex justify-content-center gap-3 mb-1",
@@ -1260,14 +1325,14 @@ server <- function(input, output, session) {
                 # Importations des données
                 div(class = "sdg-card mb-3",
                     div(
-                      class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                      class = "sdg-card-header sdg-card-header-muted bg-primary text-primary d-flex justify-content-between align-items-center",
                       span("Importation de données"),
 
                       tags$a(
                         href = "#collapse_import",
                         `data-sdg-toggle` = "collapse",
                         role = "button",
-                        icon("chevron-down",class="text-dark")
+                        icon("chevron-down",class="text-primary")
                       )
                     ),
 
@@ -1300,13 +1365,13 @@ server <- function(input, output, session) {
                 # Configuration
                 div(class = "sdg-card",
                     div(
-                      class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                      class = "sdg-card-header sdg-card-header-muted bg-tertiary text-primary d-flex justify-content-between align-items-center",
                       span("Configuration de la simulation"),
                       tags$a(
                         href = "#collapse_config",
                         `data-sdg-toggle` = "collapse",
                         role = "button",
-                        icon("chevron-down",class="text-dark")
+                        icon("chevron-down",class="text-primary")
                       )
                     ),
 
@@ -1323,13 +1388,13 @@ server <- function(input, output, session) {
                 # Données importées
                 div(class = "sdg-card",
                     div(
-                      class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                      class = "sdg-card-header sdg-card-header-muted bg-tertiary text-primary d-flex justify-content-between align-items-center",
                       span("Données importées"),
                       tags$a(
                         href = "#collapse_data",
                         `data-sdg-toggle` = "collapse",
                         role = "button",
-                        icon("chevron-down",class="text-dark")
+                        icon("chevron-down",class="text-primary")
                       )
                     ),
 
@@ -1365,29 +1430,29 @@ server <- function(input, output, session) {
           h1("Résultat")),
 
     div(class = "qc-container-fluid px-0 mt-2",
-      div(class = "qc-row g-2",
+      div(class = "sdg-data-layout",
 
       # Colonne de gauche (1/3)
-  div(class = "qc-col-md-4",
+      div(class = "sdg-data-layout-left",
 
           # Options de visualisation
           div(class = "sdg-card mb-3",
               div(
-                class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                class = "sdg-card-header sdg-card-header-muted text-primary d-flex justify-content-between align-items-center",
                 span("Options de visualisation"),
 
                 tags$a(
                   href = "#collapse_opt_vis",
                   `data-sdg-toggle` = "collapse",
                   role = "button",
-                  icon("chevron-down",class="text-dark")
+                  icon("chevron-down",class="text-primary")
                 )
               ),
 
               div(
                 id = "collapse_opt_vis",
                 class = "collapse show",
-                div(class = "mt-1 ms-2",
+                div(class = "mt-2 ms-2",
                   # Groupe d'espèces
                   div(class = "fw-bold text-body mb-1",
                       "Groupe d'espèces"
@@ -1448,27 +1513,27 @@ server <- function(input, output, session) {
 
                   # Info simulation
                   div(class = "",
-                      div(class = "fw-bold text-primary mb-1",
+                      div(class = "fw-bold text-body mb-1",
                           "Information sur la simulation" ),
                       uiOutput("simulation_info")
                   )
 
-
+                )
                 ))
 
-              ),
+              ,
 
 
               # Exportation des résultats
               div(class = "sdg-card",
                   div(
-                    class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                    class = "sdg-card-header sdg-card-header-muted bg-tertiary text-primary d-flex justify-content-between align-items-center",
                     span("Exportation des résultats"),
                     tags$a(
                       href = "#collapse_exp_res",
                       `data-sdg-toggle` = "collapse",
                       role = "button",
-                      icon("chevron-down",class="text-dark")
+                      icon("chevron-down",class="text-primary")
                     )
                   ),
 
@@ -1480,18 +1545,22 @@ server <- function(input, output, session) {
                         div(class = "fw-bold text-body mb-1",
                             "Toutes les années de simulation"
                         ),
+                        div(
+                          class = "mt-0 mb-2 me-2 text-body",
+                          "Si \"Non\" est sélectionné, seuls les résultats de la première et de la dernière année de la simulation seront exportés."
+                        ),
 
                         div(class = "pe-2 small",
-                            radioButtons(
+                            sdg_radioButtons(
                               "simplifier",
                               label = NULL,
                               choices = list("Oui" = FALSE, "Non" = TRUE),
                               selected = FALSE,
-                              inline = TRUE
+                              inline = FALSE
                             )
                         ),
 
-                        div(class = "fw-bold text-body mb-1",
+                        div(class = "fw-bold text-body mt-2 mb-1",
                             "Choix de la sortie"
                         ),
 
@@ -1543,23 +1612,24 @@ server <- function(input, output, session) {
                                     step = 0.01
                                   )
                               )),
-                          div(class = "border rounded p-1 bg-light text-start mt-2 me-2 mb-2 ",
+                          div(class = "p-1 text-start mt-1 me-2 mb-0",
 
                               div(class = "fw-bold text-body mb-0",
                                   "Grade 1"
                               ),
 
-                              textInput(
-                                "nom_grade1",
-                                "Nom du grade 1:",
-                                value = "sciage court"
+                              div(class = "shiny-input-container",
+                                  tags$label("Nom du grade 1:", class = "mt-1 control-label text-body"),
+                                  tags$input(type = "text", id = "nom_grade1", class = "form-control", value = "sciage court")
                               ),
 
-                              selectInput(
-                                "long_grade1",
-                                "Longueur (pieds):",
-                                choices = c("Indéfini", "4", "8", "12"),
-                                selected = "8"
+                              div(class = "mt-2",
+                                  selectInput(
+                                    "long_grade1",
+                                    "Longueur (pieds):",
+                                    choices = c("Indéfini", "4", "8", "12"),
+                                    selected = "8"
+                                  )
                               ),
 
                               numericInput(
@@ -1585,28 +1655,25 @@ server <- function(input, output, session) {
                               "Télécharger les résultats",
                               class = "qc-button qc-primary w-100"
                             )
-                        ),
-
-                        div(
-                          class = "mt-2 mb-2 me-2 small text-muted fst-italic",
-                          "Si \"Non\" est sélectionné, seuls les résultats de la première et de la dernière année de la simulation seront exportés."
                         )
                     )
                   )
-              )),
+              )
+            )
+            ,
 
               # colonne de droite (2/3)
-              div(class = "qc-col-md-8",
+              div(class = "sdg-data-layout-right",
                   # Visualisation des résultats
                   div(class = "sdg-card",
                       div(
-                        class = "sdg-card-header sdg-card-header-muted bg-tertiary d-flex justify-content-between align-items-center",
+                        class = "sdg-card-header sdg-card-header-muted bg-tertiary text-primary d-flex justify-content-between align-items-center",
                         span("Visualisation des résultats"),
                         tags$a(
                           href = "#collapse_resultat",
                           `data-sdg-toggle` = "collapse",
                           role = "button",
-                          icon("chevron-down",class="text-dark")
+                          icon("chevron-down",class="text-primary")
                         )
                       ),
 
@@ -1619,7 +1686,7 @@ server <- function(input, output, session) {
                         )
                       )
                   )
-              ) ,
+              ) ),
 
               # Bouton de réinitialisation
               div(
@@ -1631,9 +1698,9 @@ server <- function(input, output, session) {
                   class = "qc-button qc-danger",
                   icon = icon("sync")
                 )
-              )
+              ))
 
-            )))
+            )
 
     }
 
@@ -1727,7 +1794,6 @@ server <- function(input, output, session) {
     simulation_terminee = FALSE,
     show_grade2 = FALSE,
     show_grade3 = FALSE
-
   )
 
   # Fonction réactive pour lire le fichier CSV
@@ -1846,19 +1912,19 @@ server <- function(input, output, session) {
   })
 
   # Afficher les avertissements
-  output$Avertissement_box <- renderUI({
-      # Avertissement pour âge moyen
-      if (!rv$age_moy_valid) {
-  div(class = "qc-notice qc-warning alert alert-warning d-flex align-items-center",
-          icon("exclamation-triangle", class = "me-2"),
-          div(
-            tags$strong("Attention: "),
-            span(class= "small", "La colonne Age_moy est manquante ou contient des erreurs. ",
-            "Vous ne pouvez pas utiliser les données climatiques.")
-          )
-        )
-      }
-    })
+  # output$Avertissement_box <- renderUI({
+  #     # Avertissement pour âge moyen
+  #     if (!rv$age_moy_valid) {
+  # div(class = "qc-notice qc-warning alert alert-warning d-flex align-items-center",
+  #         icon("exclamation-triangle", class = "me-2"),
+  #         div(
+  #           tags$strong("Attention: "),
+  #           span(class= "small", "La colonne Age_moy est manquante ou contient des erreurs. ",
+  #           "Vous ne pouvez pas utiliser les données climatiques.")
+  #         )
+  #       )
+  #     }
+  #   })
 
   # Afficher les autres informations
   output$Info_box <- renderUI({
@@ -1904,49 +1970,46 @@ server <- function(input, output, session) {
             class = "sdg-card-body sdg-radio-normal pt-1 pb-0 mt-0 pe-3",
 
             # Cas 1 : âge moyen invalide
-            if (!rv$age_moy_valid) {
+            # if (!rv$age_moy_valid) {
 
-              tagList(
-                radioButtons(
-                  "extraction_choice", NULL,
-                  choices = list(
-                    "Simuler les données climatiques" = "extract",
-                    "Fournir les données climatiques" = "upload",
-                    "Simulation sans données climatiques" = "none"
-                  ),
-                  selected = "none"
-                ),
-                # Désactiver les 2 premiers radios buttons
-                tags$script(HTML("
-                $(document).ready(function() {
-                  $('input[name=\"extraction_choice\"][value=\"extract\"]').prop('disabled', true);
-                  $('input[name=\"extraction_choice\"][value=\"upload\"]').prop('disabled', true);
-                });
-              ")),
+            #   tagList(
+            #     radioButtons(
+            #       "extraction_choice", NULL,
+            #       choices = list(
+            #         "Simuler les données climatiques" = "extract",
+            #         "Fournir les données climatiques" = "upload",
+            #         "Simulation sans données climatiques" = "none"
+            #       ),
+            #       selected = "none"
+            #     ),
+            #     # Désactiver les 2 premiers radios buttons
+            #     tags$script(HTML("
+            #     $(document).ready(function() {
+            #       $('input[name=\"extraction_choice\"][value=\"extract\"]').prop('disabled', true);
+            #       $('input[name=\"extraction_choice\"][value=\"upload\"]').prop('disabled', true);
+            #     });
+            #   ")),
 
-                div(
-                  class = "text-warning fst-italic small",
-                  icon("exclamation-triangle", class = "me-1"),
+            #     div(
+            #       class = "text-warning fst-italic small",
+            #       icon("exclamation-triangle", class = "me-1"),
 
-                  "La colonne Age_moy est manquante ou contient des erreurs. ",
-                  "Vous ne pouvez pas utiliser les données climatiques dans votre simulation."
-                )
-              )
-            }
+            #       "La colonne Age_moy est manquante ou contient des erreurs. ",
+            #       "Vous ne pouvez pas utiliser les données climatiques dans votre simulation."
+            #     )
+            #   )
+            # }
 
             # Cas normal
-            else {
-
-              radioButtons(
-                "extraction_choice", NULL,
-                choices = list(
-                  "Simuler les données climatiques" = "extract",
+            #else {
+              sdg_radioButtons("extraction_choice", NULL,
+                choices = c("Simuler les données climatiques" = "extract",
                   "Fournir les données climatiques" = "upload",
-                  "Simulation sans données climatiques" = "none"
-                ),
-                selected = character(0)
-              )
-            },
+                  "Simulation sans données climatiques" = "none"),
+                selected = "extract",
+                inline = FALSE)
+            #}
+            ,
 
             # Section du bouton suivant
             div(
@@ -2010,7 +2073,7 @@ server <- function(input, output, session) {
           # Choisir l'horizon
           div(class = "mb-2",
               numericInput(
-                "horizon",NULL,
+                "horizon", NULL,
                 value = 10,
                 min = 10,
                 step = 10
@@ -2020,13 +2083,10 @@ server <- function(input, output, session) {
           div(class = "fw-bold mb-1 text-secondary", "Scénario CMIP6"),
 
           # Choisir le scénario
-          div(class = "mb-2 sdg-radio-normal",
-              radioButtons(
-                "ssp",NULL,
-                choices = list("SSP245" = "SSP245", "SSP370" = "SSP370"),
-                selected = "SSP245"
-              )
-          ),
+          sdg_radioButtons("ssp", NULL,
+            choices = c("SSP245" = "SSP245", "SSP370" = "SSP370"),
+            selected = "SSP245",
+            inline = FALSE),
 
           # Bouton d'extraction
           div(
@@ -2068,10 +2128,11 @@ server <- function(input, output, session) {
           # Choisi le scénario
           div(class = "fw-bold mt-2 mb-1 ms-2 text-secondary", "Scénario CMIP6"),
           div(class = "mb-2 ms-2 sdg-radio-normal",
-              radioButtons(
-                "ssp",NULL,
-                choices = list("SSP245" = "SSP245", "SSP370" = "SSP370"),
-                selected = "SSP245"
+              sdg_radioButtons(
+                "ssp", NULL,
+                choices = c("SSP245" = "SSP245", "SSP370" = "SSP370"),
+                selected = "SSP245",
+                inline = FALSE
               )
           ),
 
@@ -2264,17 +2325,15 @@ server <- function(input, output, session) {
     ssp <- input$ssp
 
     showModal(modalDialog(
-      title = "Simulation en cours",
+      title = NULL,
+      div(class = "p-2",
+        h4("Simulation en cours", class = "qc-h4-with-underline mb-3 mt-0"),
 
       div(class = "text-center",
 
-        img(
-          src = "https://i.gifer.com/origin/b4/b4d657e7ef262b88eb5f7ac021edda87.gif",
-          height = "100px",
-          class = "mb-3"
-        ),
+        div(class = "spinner-border mb-3", role = "status"),
 
-        p("Simulation des données climatiques en cours..."),
+        p(class = "fw-bold mb-2", "Simulation des données climatiques en cours..."),
 
         div(class = "small text-muted",
 
@@ -2284,7 +2343,7 @@ server <- function(input, output, session) {
             "), Scénario = ", ssp
           )
         )
-      ),
+      )),
 
       footer = NULL,
       easyClose = FALSE
@@ -2327,12 +2386,10 @@ server <- function(input, output, session) {
 
       # Afficher les erreurs
       output$error_box_sim <- renderUI({
-          div( class = "qc-notice qc-error alert alert-danger d-flex align-items-center",
-               icon("circle-xmark", class = "me-2"),
-               div(
-               tags$strong("Vérifiez les coordonnées géographiques: "),
-               "Une ou plusieurs placettes situées à l'extérieur de l'étendue des données climatiques.")
-          )
+          div( class = "sdg-validation sdg-validation-error",
+          div( tags$strong("Vérifiez les coordonnées géographiques: "),
+               tags$div("Une ou plusieurs placettes situées à l'extérieur de l'étendue des données climatiques.")
+          ))
       })
       return()
     }
@@ -2343,53 +2400,48 @@ server <- function(input, output, session) {
 
     # Afficher un résultat d'extraction avec les paramètres utilisés
     showModal(modalDialog(
-      title = "Simulation terminée",
+      title = NULL,
 
-      div(class = "text-center",
-        icon( "check-circle",
-          class = "fa-3x text-primary mb-2"
-        ),
+      div(class = "p-2",
+        h4("Simulation terminée", class = "qc-h4-with-underline mb-3 mt-0"),
 
-        div(class = "fw-bold fs-3 mb-2",
-          "Les données climatiques ont été simulées avec succès !"
-        ),
-
-        p("Vous pouvez télécharger les fichiers ci-dessous :"),
+        div(class = "",
+        p("Les données climatiques ont été simulées avec succès!"),
 
         # Bloc paramètres
-        div(class = "border rounded p-2 bg-light text-start mt-2",
-
           div(
-            class = "fw-semibold mb-1",
+            class = "fw-bold text-body mb-2",
             "Paramètres utilisés :"
           ),
 
-          tags$ul(class = "mb-0 ps-3",
+          tags$ul(class = "mb-0 ps-3 sdg-list-tight",
             tags$li(style = "margin-bottom: 1px; padding: 0;", paste0("Année de départ : ", input$annee_depart)),
             tags$li(style = "margin-bottom: 1px; padding: 0;", paste0("Horizon : ", input$horizon)),
             tags$li(style = "margin-bottom: 1px; padding: 0;", paste0("Scénario climatique : ", input$ssp))
-          )
-        ),
+          ),
+
+        div(class = "mt-4",
+        p("Vous pouvez télécharger les fichiers ci-dessous :")),
 
         # Boutons download
-        div(class = "d-flex justify-content-center gap-2 mt-3",
+        div(class = "d-flex gap-2 mt-3",
 
           downloadButton(
             "download_tot",
             "Climat",
             class = "qc-button qc-primary"
-          ),
+          )
         )
       ),
 
       # Bouton suivant
-      div(class = "mt-3",
+      div(class = "mt-3 d-flex justify-content-end",
           actionButton(
             "close_extraction",
             "Suivant",
-            class = "qc-button qc-primary",
-            style = "width: 100%; display: block;"
-          )),
+            class = "qc-button qc-primary"
+          ))
+      ),
       footer = NULL,
 
 
@@ -2443,12 +2495,12 @@ server <- function(input, output, session) {
           ),
 
           div(class = "small",
-            radioButtons(
+            sdg_radioButtons(
               "recrutement_ajuste",
               NULL,
-              choices = list("Non" = "Non", "Oui" = "Oui"),
+              choices = c("Non" = "Non", "Oui" = "Oui"),
               selected = "Non",
-              inline = TRUE
+              inline = FALSE
             )
           )
         ),
@@ -2461,12 +2513,12 @@ server <- function(input, output, session) {
           ),
 
           div(class = "small",
-            radioButtons(
+            sdg_radioButtons(
               "coupe_partielle",
               NULL,
-              choices = list("Non" = "Non", "Oui" = "Oui"),
+              choices = c("Non" = "Non", "Oui" = "Oui"),
               selected = "Non",
-              inline = TRUE
+              inline = FALSE
             )
           )
         ),
@@ -2479,12 +2531,12 @@ server <- function(input, output, session) {
           ),
 
           div(class = "small",
-            radioButtons(
+            sdg_radioButtons(
               "mch",
               NULL,
-              choices = list("Non" = "Non", "Oui" = "Oui"),
+              choices = c("Non" = "Non", "Oui" = "Oui"),
               selected = "Non",
-              inline = TRUE
+              inline = FALSE
             )
           )
         ),
@@ -2628,12 +2680,12 @@ server <- function(input, output, session) {
           ),
           div(class = "pe-2 small",
 
-            radioButtons(
+            sdg_radioButtons(
               "evolution_climat",
               NULL,
-              choices = list("Oui" = "yes", "Non" = "no"),
+              choices = c("Non" = "no", "Oui" = "yes"),
               selected = if (no_climate_data) "no" else "yes",
-              inline = TRUE
+              inline = FALSE
             )
           ),
 
@@ -2682,7 +2734,7 @@ server <- function(input, output, session) {
                 class = "border rounded p-2 bg-light",
 
                 tags$summary(
-                  class = "fw-semibold",
+                  class = "fw-bold text-body",
                   "Configurer les traitements de coupe par décennie"
                 ),
 
@@ -2729,7 +2781,7 @@ server <- function(input, output, session) {
 
             div(class = "pe-2 mt-1",
               tags$details(id="tbe_details", class = "border rounded p-2 bg-light",
-                tags$summary( class = "fw-semibold",
+                tags$summary( class = "fw-bold text-body",
                   "Sélectionnez les décennies avec défoliation sévère :"
                 ),
 
@@ -2860,32 +2912,32 @@ server <- function(input, output, session) {
         div(class = "fw-bold text-body mb-1",
             "Type de modificateur: "
         ),
-        radioButtons(
+        sdg_radioButtons(
           "type_modif",
-          label = NULL,
+          NULL,
           choices = c(
             "Modificateur simple (même valeur pour toutes les essences)" = "simple",
             "Fichier (modificateurs par essence)" = "excel"
           ),
           selected = "simple",
-          inline = TRUE
+          inline = FALSE
         ),
 
         # Interface conditionnelle selon le choix
         uiOutput("modificateur_ui"),
 
-        # Button effacer
-  actionButton(class = "qc-button qc-danger",
-          "clear_coupes",
-          "Effacer toutes les coupes",
-          width= "100%"
-        ),
-
         # Affichage du vecteur actuel
-        div(class = "fw-bold text-body mb-1",
+        div(class = "fw-bold text-body mb-0",
             "Configuration actuelle des coupes: "
         ),
-        verbatimTextOutput("display_coupes")
+        uiOutput("display_coupes"),
+        uiOutput("display_coupes_modif"),
+        # Button effacer
+        div(class = "mt-2",
+        actionButton(class = "qc-button qc-compact qc-secondary mb-0",
+          "clear_coupes",
+          "Effacer toutes les coupes"
+        ))
       )
     })
   })
@@ -2897,30 +2949,43 @@ server <- function(input, output, session) {
 
     if (input$type_modif == "simple") {
       div(
-      div(class = "fw-bold text-body mb-1",
+      div(class = "fw-bold text-body mt-1 mb-1",
           "Modificateur (%)"
       ),
-      div(class= "mb-3",
+      div(class= "mb-2",
       numericInput("modif_coupe", label=NULL,
           value = 0, min = -80, max = 160, step = 5)))
 
     } else {
       div(
-        div(class = "fw-bold text-body mb-1",
-            "Fichier "
+        class = "pb-4",
+        div(class = "ms-3",
+        div(class = "text-body mt-1 mb-0",
+            "Choisir un fichier csv"
         ),
 
-      fileInput("modif_excel_file", label=NULL,
-                buttonLabel = "Parcourir",
-                placeholder = "Aucun fichier sélectionné",
-                accept = c(".xlsx", ".xls", ".csv"),
-                width= "100%"),
+        div(class = "sdg-fileinput mb-0",
+          fileInput("modif_excel_file", label=NULL,
+                    buttonLabel = "Parcourir",
+                    placeholder = "Aucun fichier sélectionné",
+                    accept = c(".xlsx", ".xls", ".csv"),
+                    width= "100%")
+        )),
 
-      div(style = "margin-top:-12px;",
-          class = "small fst-italic text-muted mb-2",
-          icon("info-circle", class = "me-1"),
-          "Le fichier doit contenir les colonnes 'ess_ind' et 'modifier' (Excel ou CSV). Le modificateur doit se situer entre -80 et 160 %."
-      )
+        # Affichage du nom du fichier charger
+        # if (!is.null(input$modif_excel_file$name)) {
+        #   div(
+        #       class = "d-flex align-items-center sdg-file-name-row",
+        #       icon("check-circle", class = "me-2"),
+        #       div(input$modif_excel_file$name))
+        # }
+        #else {
+          div(
+            class = "small fst-italic text-muted ms-2 mt-0 mb-0 sdg-info-compact",
+            icon("info-circle", class = "me-1"),
+            "Le fichier doit contenir les colonnes 'ess_ind' et 'modifier' (Excel ou CSV). Le modificateur doit se situer entre -80 et 160 %."
+        )
+        #}
 
       )
 
@@ -2958,20 +3023,19 @@ server <- function(input, output, session) {
           selected = 0
         ),
 
-        # Button effacer
-        div(class = "mt-2",
-            actionButton("clear_tbe",
-              "Effacer les défoliations TBE",
-              class = "qc-button qc-danger",
-              width = "100%"
-            )
-        ),
-
         # Affichage du vecteur actuel
         div(class = "fw-bold text-body mb-1",
             "Configuration actuelle TBE:"
         ),
-        uiOutput("display_tbe")
+        uiOutput("display_tbe"),
+
+        # Button effacer
+        div(class = "mt-2",
+            actionButton("clear_tbe",
+              "Effacer les défoliations TBE",
+              class = "qc-button qc-compact qc-secondary mb-0"
+            )
+        ),
 
       )
     })
@@ -2996,7 +3060,12 @@ server <- function(input, output, session) {
 
   # Observateurs pour appliquer les modifications aux vecteurs
   observeEvent( list(input$type_coupe, input$modif_coupe, input$modif_excel_file), {
-    req(input$decennie_coupe, input$type_coupe)
+    req(input$decennie_coupe, input$type_coupe, input$enable_coupe)
+
+    # Ne rien faire si enable_coupe est FALSE
+    if (!input$enable_coupe) {
+      return(invisible(NULL))
+    }
 
     decennie_idx <- as.numeric(input$decennie_coupe) + 1
 
@@ -3091,7 +3160,14 @@ server <- function(input, output, session) {
   output$display_coupes <- renderText({
     if (!is.null(rv$coupe_on_vector) && length(rv$coupe_on_vector) > 0) {
       coupe_display <- ifelse(is.na(rv$coupe_on_vector), "NA", as.character(rv$coupe_on_vector))
+      paste0("Coupe: [", paste(coupe_display, collapse = ", "), "]")
+    } else {
+      "Aucune configuration"
+    }
+  })
 
+  output$display_coupes_modif <- renderText({
+    if (!is.null(rv$coupe_modif_vector) && length(rv$coupe_modif_vector) > 0) {
       modif_display <- sapply(seq_along(rv$coupe_modif_vector), function(i) {
         x <- rv$coupe_modif_vector[[i]]
         if (is.null(x) || (length(x) == 1 && is.na(x))) {
@@ -3109,11 +3185,9 @@ server <- function(input, output, session) {
           "Vide"
         }
       })
-
-      paste0("Coupe_ON: [", paste(coupe_display, collapse = ", "), "]\n",
-             "Modif: [", paste(modif_display, collapse = ", "), "]")
+      paste0("Modif: [", paste(modif_display, collapse = ", "), "]")
     } else {
-      "Aucune configuration"
+      "Modif: Aucune configuration"
     }
   })
 
@@ -3258,14 +3332,12 @@ server <- function(input, output, session) {
 
     # Afficher un message de traitement
     showModal(modalDialog(
-        title = "Simulation en cours",
+        title = NULL,
+        div(class='p-2',
+        h4("Simulation en cours", class = "qc-h4-with-underline mb-3 mt-0"),
         div(class = "text-center",
 
-          img(
-            src = "https://i.gifer.com/origin/b4/b4d657e7ef262b88eb5f7ac021edda87.gif",
-            height = "100px",
-            class = "mb-3"
-          ),
+          div(class = "spinner-border mb-3", role = "status"),
 
           p(class = "fw-bold mb-2",
             "Simulation en cours..."
@@ -3274,7 +3346,7 @@ server <- function(input, output, session) {
           p(class = "small text-muted",
             "Cela peut prendre plusieurs minutes. Veuillez patienter."
           )
-        ),
+        )),
 
         footer = NULL,
         easyClose = FALSE,
@@ -3387,22 +3459,19 @@ server <- function(input, output, session) {
                                                                          "caneu" = "Power 2026")
 
       # Afficher un résultat de simulation
-      showModal(modalDialog(title = "Simulation terminée",
+      showModal(modalDialog(
+        title = NULL,
+        div(class = "p-2",
+          h4("Simulation terminée", class = "qc-h4-with-underline mb-3 mt-0"),
+          div(class = "",
+            p("La simulation a été effectuée avec succès !"),
 
-        div(class = "text-center",
-          icon( "check-circle",
-          class = "fa-3x text-primary mb-2" ),
-            div(class = "fw-bold fs-3 mb-2",
-              "La simulation a été effectuée avec succès !"),
+          # Bloc paramètres
+          div(
+            class = "fw-bold text-body mb-2",
+            "Paramètres utilisés :" ),
 
-            # Résumé
-          div(class = "border rounded p-2 bg-light text-start mt-2",
-
-              div(class = "fw-semibold mb-1",
-                "Paramètres utilisés :"
-              ),
-
-              tags$ul(class = "mb-0 ps-3",
+              tags$ul(class = "mb-0 ps-3 sdg-list-tight",
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("Paramètres de recrutement ajustés : ", input$recrutement_ajuste)),
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("Coupe partielle récente : ", input$coupe_partielle)),
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("Maladie corticale du hêtre : ", input$mch)),
@@ -3431,15 +3500,13 @@ server <- function(input, output, session) {
             ),
 
             # Bouton suivant pour passer au résultat
-            div(class = "mt-3",
-              actionButton(
+            div(class = "mt-3 d-flex justify-content-end",
+            actionButton(
                 "close_simulation",
                 "Suivant",
-                class = "qc-button qc-primary",
-                style = "width: 100%; display: block;"
+                class = "qc-button qc-primary"
               )
-            )
-          ),
+            )),
 
         footer = NULL,
 
@@ -3463,18 +3530,15 @@ server <- function(input, output, session) {
 
     rv$simulation_terminee <- TRUE
     current_tab("resultat")
-
   })
 
   # Charger les options de visualisation
   observeEvent(current_tab(), {
 
     if (current_tab() == "resultat") {
-
       req(rv$resultats_simulation)
       # Extraire les especes uniques
       listeEspece <- unique(rv$resultats_simulation$GrEspece)
-
       # Mettre à jour la liste déroulante
       updateSelectInput(
         session,
@@ -3517,9 +3581,9 @@ server <- function(input, output, session) {
                                                                        "que" = "Power 2025",
                                                                        "caneu" = "Power 2026")
 
-    div(class = "border rounded p-1 bg-light text-start mt-2 me-2 mb-2 ",
+    div(class = "p-1 text-start mt-1 me-2 mb-2 ",
 
-        tags$ul(class = "mb-0 ps-3",
+        tags$ul(class = "mb-0 ps-3 sdg-list-tight",
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("Recrutement ajustés : ", input$recrutement_ajuste)),
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("Coupe partielle : ", input$coupe_partielle)),
                 tags$li(style = "margin-bottom: 1px; padding: 0;",paste0("MCH : ", input$mch)),
@@ -3573,7 +3637,7 @@ server <- function(input, output, session) {
 
 # --------------Exportation des résultats----------------
   observeEvent(c(input$Sortie, input$simplifier), {
-    req(input$Sortie, rv$resultats_simulation)
+    req(input$Sortie, input$simplifier, rv$resultats_simulation)
 
     switch(input$Sortie,
            "arbre" = {
@@ -3605,13 +3669,11 @@ server <- function(input, output, session) {
 
     if (!rv$show_grade2) {
 
-      div(class = "text-center mt-2 mb-2",
-          #div(class = "border border-primary rounded p-1 bg-light text-center mt-2 me-2 mb-2 ",
-
+      div(class = "text-end me-2 mt-2 mb-2",
           actionButton(
             "add_grade2",
             "Ajouter Grade 2",
-            class = "qc-button qc-primary qc-button-rounded px-4",
+            class = "qc-button qc-primary qc-compact qc-button-rounded",
             icon = icon("plus-circle"))
       )
       #)
@@ -3633,9 +3695,9 @@ server <- function(input, output, session) {
   output$grade2_section <- renderUI({
 
     if (rv$show_grade2) {
-        div(class = "grade-card border rounded p-1 bg-light text-start mt-2 me-2 mb-2 position-relative",
+        div(class = "grade-card p-1 text-start mt-0 me-2 mb-0 position-relative",
 
-          div(class = "position-absolute top-0 end-0 m-2",
+          div(class = "position-absolute top-2 end-0 m-2",
 
             actionButton(
               "remove_grade2",
@@ -3690,11 +3752,11 @@ server <- function(input, output, session) {
 
     if (rv$show_grade2 && !rv$show_grade3) {
 
-      div(class = "text-center mt-2 mb-3",
+      div(class = "text-end me-2 mt-2 mb-3",
           actionButton(
             "add_grade3",
             "Ajouter Grade 3",
-            class = "qc-button qc-primary qc-button-rounded px-4",
+            class = "qc-button qc-primary qc-compact qc-button-rounded px-4",
             icon = icon("plus-circle")
           )
       )
@@ -3713,9 +3775,9 @@ server <- function(input, output, session) {
 
     if (rv$show_grade3) {
 
-      div(class = "grade-card border rounded p-1 bg-light text-start mt-2 me-2 mb-2 position-relative",
+      div(class = "grade-card p-1 text-start mt-1 me-2 mb-0 position-relative",
 
-          div(class = "position-absolute top-0 end-0 m-2",
+          div(class = "position-absolute top-2 end-0 m-2",
 
               actionButton(
                 "remove_grade3",
@@ -3952,28 +4014,21 @@ server <- function(input, output, session) {
   observeEvent(input$reset_button, {
 
     showModal(modalDialog(
-        title = "Confirmation de réinitialisation",
-
-        div(class = "text-center",
-
-          # Message principal
-          p(class = "fw-bold mb-2",
-            "Êtes-vous sûr de vouloir réinitialiser l'application?"
-          ),
-
-          # Message secondaire
-          p(class = "small text-muted mb-2",
-            "Toutes les données et simulations actuelles seront perdues."
+      title = NULL,
+        div(class = "p-2",
+          h4("Confirmation de réinitialisation", class = "qc-h4-with-underline mb-3 mt-0"),
+          div(class = "",
+            p("Êtes-vous sûr de vouloir réinitialiser l'application?"),
+            p("Toutes les données et simulations actuelles seront perdues."),
           ),
 
           # Avertissement
-          p(class = "text-danger fw-semibold",
-            "Cette action est irréversible."
-          )
-        ,
+          div(class = "fw-semibold",
+            p("Cette action est irréversible.")
+          ),
 
 
-        div(class = "d-flex justify-content-center gap-3",
+        div(class = "d-flex gap-3 justify-content-end",
 
           tags$button(
             type = "button",
