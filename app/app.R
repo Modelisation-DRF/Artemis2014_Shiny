@@ -470,6 +470,77 @@ ui <- fluidPage(
         Shiny.onInputChange('table_sort_column_data_table', columnName);
         Shiny.onInputChange('table_sort_direction_data_table', newDirection);
       });
+
+      // Gérer les filtres par colonne
+      // Stockage des valeurs de filtres en mémoire
+      var filterValues = {};
+      var filterTimers = {}; // Pour gérer les debounce par table
+      
+      // Gérer les filtres par colonne avec debounce
+      $(document).on('keyup', '.qc-table-filter-input', function(e) {
+        var $input = $(this);
+        var tableId = $input.data('table');  
+        var columnName = $input.data('column');  
+        var filterValue = $input.val();
+        
+        // Stocker la valeur en mémoire
+        if (!filterValues[tableId]) {
+          filterValues[tableId] = {};
+        }
+        filterValues[tableId][columnName] = filterValue;
+        
+        // Annuler le timer précédent pour ce tableau
+        if (filterTimers[tableId]) {
+          clearTimeout(filterTimers[tableId]);
+        }
+        
+        // Créer un nouveau timer avec debounce de 500ms
+        filterTimers[tableId] = setTimeout(function() {
+          console.log('Filter debounce triggered for table:', tableId);
+          
+          // Créer un objet avec tous les filtres du tableau
+          var allFilters = filterValues[tableId] || {};
+          
+          console.log('Sending filters for table ' + tableId + ':', allFilters);
+          
+          // Envoyer les filtres au serveur sous forme JSON
+          var inputName = 'table_filters_' + tableId.replace(/-/g, '_');
+          Shiny.onInputChange(inputName, JSON.stringify(allFilters));
+          
+          // Réinitialiser à la page 1 lors du filtrage
+          var pageInputName = 'table_page_' + tableId.replace(/-/g, '_');
+          Shiny.onInputChange(pageInputName, 1);
+        }, 800); // Attendre 800ms après la dernière frappe
+      });
+      
+      // Restaurer les valeurs des filtres après chaque mise à jour du contenu
+      $(document).on('shiny:recalculated', '#contents', function() {
+        console.log('Contents recalculated, restoring filter values:', filterValues);
+        for (var tableId in filterValues) {
+          for (var col in filterValues[tableId]) {
+            var value = filterValues[tableId][col];
+            // Générer l'ID avec la même logique que helpers_sdg_table.R
+            var filterId = 'filter-' + tableId + '-' + col.toLowerCase().replace(/ /g, '-');
+            var $filterInput = $('#' + filterId);
+            console.log('Looking for filter with id:', filterId, 'found:', $filterInput.length > 0);
+            if ($filterInput.length) {
+              $filterInput.val(value);
+              console.log('Restored filter', filterId, 'with value:', value);
+            } else {
+              console.warn('Filter not found:', filterId);
+            }
+          }
+        }
+      });
+      
+      // Vérifier au chargement si les filtres existent
+      $(document).ready(function() {
+        var filterCount = $('.qc-table-filter-input').length;
+        console.log('Total filter inputs found on page load:', filterCount);
+        if (filterCount === 0) {
+          console.warn('WARNING: No filter inputs found! Check if .qc-table-filter-input elements exist in the DOM');
+        }
+      });
     ")),
 
     # Style boite de placette
@@ -1047,6 +1118,12 @@ ui <- fluidPage(
       font-size: var(--qc-font-size-md) !important;
     }
 
+    /* Exception: les filtres du tableau gardent une petite taille */
+    input.qc-table-filter-input,
+    .qc-table-filter-input[type='text'] {
+      font-size: var(--qc-font-size-sm) !important;
+    }
+
     /* Augmenter la taille du texte dans tous les selectInput */
     select {
       font-size: var(--qc-font-size-md) !important;
@@ -1146,7 +1223,7 @@ ui <- fluidPage(
     
 
     .sdg-table-scroll-container::-webkit-scrollbar-thumb {
-      background: var(--qc-color-blue-medium);
+      background: var(--qc-color-grey-light);
       border-radius: 4px;
     }
 
@@ -1244,6 +1321,47 @@ ui <- fluidPage(
       opacity: 1;
     }
 
+    .qc-table-filter-row {
+      background-color: var(--qc-color-white);
+      display: table-row;
+      padding: 0;
+      border-bottom: none;
+    }
+
+    .qc-table-filter-cell {
+      display: table-cell;
+      padding: 6px 6px !important;
+      vertical-align: middle !important;
+      border: none;
+      margin: 0;
+    }
+
+    .qc-table-filter-input {
+      width: 100%;
+      max-width: 85px;
+      padding: 6px 8px !important;
+      font-weight: normal !important;
+      font-size: var(--qc-font-size-sm) !important;
+      border: 1px solid var(--qc-color-grey-light) !important;
+      border-radius: 0 !important;
+      background-color: var(--qc-color-white) !important;
+      color: var(--qc-color-text-primary) !important;
+      box-sizing: border-box;
+      line-height: 1.4;
+    }
+
+    .qc-table-filter-input::placeholder {
+      color: var(--qc-color-grey-medium);
+      font-size: var(--qc-font-size-sm) !important;
+    }
+
+    .qc-table-filter-input:focus {
+      outline: none;
+      font-size: var(--qc-font-size-sm) !important;
+      border-color: var(--qc-color-blue-piv) !important;
+      box-shadow: 0 0 0 3px var(--qc-color-blue-pale) !important;
+    }
+
     .qc-table-row {
       transition: background-color 0.2s;
       display: table-row;
@@ -1255,8 +1373,16 @@ ui <- fluidPage(
       background-color: var(--qc-color-blue-pale);
     }
 
-    .qc-table-row:nth-child(even) {
+    .qc-table tbody .qc-table-row:first-child {
+      border-top: 1px solid var(--qc-color-grey-light);
+    }
+
+    .qc-table-row:nth-child(odd) {
       background-color: var(--qc-color-grey-pale);
+    }
+
+    .qc-table-row:nth-child(even) {
+      background-color: var(--qc-color-white);
     }
 
     .qc-table-row:nth-child(even):hover {
@@ -2130,7 +2256,7 @@ server <- function(input, output, session) {
                         id = "collapse_resultat",
                         class = "collapse show",
 
-                        div(class = "sdg-card-body py-0 fs-5",
+                        div(class = "sdg-card-body py-0 fs-5 mt-2 mb-2",
                             plotOutput("resultat_graphique", height = "600px")
                         )
                       )
@@ -2362,6 +2488,30 @@ server <- function(input, output, session) {
     rv$table_sort_direction <- input$table_sort_direction_data_table
   })
 
+  # Réactive pour les filtres du tableau
+  table_filters <- reactive({
+    filters_json <- input$table_filters_data_table %||% "{}"
+    cat("DEBUG: Filters JSON reçus:", filters_json, "\n")
+    tryCatch(
+      jsonlite::fromJSON(filters_json),
+      error = function(e) {
+        cat("DEBUG: Erreur parsing JSON:", e$message, "\n")
+        list()
+      }
+    )
+  })
+  
+  # Déboguer les filtres reçus
+  observe({
+    filters <- table_filters()
+    if (length(filters) > 0) {
+      cat("DEBUG: Filtres appliqués:\n")
+      print(filters)
+    } else {
+      cat("DEBUG: Aucun filtre\n")
+    }
+  })
+
   # Affichage du tableau de donnée
   # Utiliser debounce pour éviter de retarder le rendu pour chaque frappe
   search_query_debounced <- reactive({
@@ -2387,6 +2537,24 @@ server <- function(input, output, session) {
         any(grepl(search_lower, tolower(as.character(row)), fixed = TRUE))
       })
       df <- df[rows_match, ]
+    }
+    
+    # Appliquer les filtres par colonne
+    filters <- table_filters()
+    if (length(filters) > 0) {
+      for (col_name in names(filters)) {
+        filter_value <- filters[[col_name]]
+        if (!is.null(filter_value) && nchar(filter_value) > 0) {
+          # Filtrer les lignes selon la valeur du filtre (case-insensitive)
+          if (col_name %in% names(df)) {
+            filter_lower <- tolower(filter_value)
+            rows_match <- grepl(filter_lower, tolower(as.character(df[[col_name]])), fixed = TRUE)
+            df <- df[rows_match, ]
+          }
+        }
+      }
+      # Réinitialiser l'index des lignes
+      rownames(df) <- NULL
     }
     
     # Appliquer le tri si une colonne est sélectionnée
@@ -2429,7 +2597,8 @@ server <- function(input, output, session) {
       current_page = current_page,
       total_rows = total_rows,
       sorted_column = rv$table_sort_column,
-      sorted_direction = rv$table_sort_direction
+      sorted_direction = rv$table_sort_direction,
+      current_filters = table_filters()
     )
   })
 
