@@ -141,6 +141,7 @@ downloadButton <- function(outputId, label = "Download", class = NULL, ...) {
 
 # Interface utilisateur
 source("helpers_sdg.R")
+source("helpers_sdg_table.R")
 ui <- fluidPage(
   theme = bs_theme(version = 5),
   shinyjs::useShinyjs(),
@@ -413,6 +414,63 @@ ui <- fluidPage(
       Shiny.addCustomMessageHandler('toggle_mortalite', function(msg){
       $('#module_mortalite').prop('disabled', msg.disable === true);
       });   ")),
+
+    # Script pour gérer la pagination du tableau SDG
+    tags$script(HTML("
+      $(document).on('click', '.qc-pagination-btn, .sdg-pagination-item, .sdg-pagination-nav', function(e) {
+        e.preventDefault();
+        var page = $(this).data('page');
+        var tableId = $(this).closest('.sdg-table-pagination').attr('id').replace('-pagination', '');
+        
+        // Mettre à jour les boutons/items actifs
+        $(this).closest('.sdg-table-pagination').find('.qc-pagination-btn, .sdg-pagination-item').removeClass('active');
+        $(this).addClass('active');
+        
+        // Envoyer la requête au serveur pour changer de page
+        // Remplacer les tirets par des underscores pour le nom de la variable Shiny
+        var inputName = 'table_page_' + tableId.replace(/-/g, '_');
+        Shiny.onInputChange(inputName, page);
+      });
+
+      // Gérer la recherche dans les tableaux SDG
+      $(document).on('keyup', '.sdg-table-search-input', function(e) {
+        var searchQuery = $(this).val();
+        var inputId = $(this).attr('id');  
+        var tableId = inputId.replace('-search', '');  
+        
+        // Envoyer la requête de recherche au serveur
+        var inputName = 'table_search_' + tableId.replace(/-/g, '_');
+        Shiny.onInputChange(inputName, searchQuery);
+        
+        // Réinitialiser à la page 1 lors de la recherche
+        var pageInputName = 'table_page_' + tableId.replace(/-/g, '_');
+        Shiny.onInputChange(pageInputName, 1);
+      });
+
+      // Gérer le tri des colonnes
+      $(document).on('click', '.qc-table-header-cell', function(e) {
+        e.preventDefault();
+        var $headerCell = $(this);
+        var $headerRow = $headerCell.closest('.qc-table-header-row');
+        
+        // Déterminer le nom de la colonne cliquée
+        var columnName = $headerCell.text().trim();
+        
+        // Basculer entre asc et desc
+        var isSortedAsc = $headerCell.hasClass('sorted-asc');
+        var isSortedDesc = $headerCell.hasClass('sorted-desc');
+        
+        // Déterminer la nouvelle direction de tri
+        var newDirection = 'asc';
+        if (isSortedAsc) {
+          newDirection = 'desc';
+        }
+        
+        // Envoyer l'info de tri au serveur
+        Shiny.onInputChange('table_sort_column_data_table', columnName);
+        Shiny.onInputChange('table_sort_direction_data_table', newDirection);
+      });
+    ")),
 
     # Style boite de placette
     tags$style(HTML("
@@ -870,14 +928,14 @@ ui <- fluidPage(
     }
 
     #contents table.dataTable tbody > tr:first-child > td {
-      border-top: 2px solid var(--qc-color-grey-light) !important;
+      border-top: 0px !important;
     }
 
     /* Défilement horizontal */
     #contents .dataTables_scrollBody {
       overflow-x: scroll !important;
       scrollbar-gutter: stable;
-      border-bottom: 1px solid var(--qc-color-grey-light);
+      
     }
 
     #contents .dataTables_scrollBody::-webkit-scrollbar {
@@ -917,6 +975,14 @@ ui <- fluidPage(
 
     #contents .dataTables_filter {
       margin-top: var(--qc-spacer-sm);
+      font-size: var(--qc-font-size-sm) !important;
+    }
+
+    #contents .dataTables_filter label {
+      font-size: var(--qc-font-size-sm) !important;
+      line-height: var(--qc-line-height-sm) !important;
+      color: var(--qc-color-text-primary) !important;
+      display: block !important;
     }
 
     /* Champ de recherche (coin supérieur droit) : encadré complet */
@@ -933,7 +999,12 @@ ui <- fluidPage(
    /* Placement icon */
     #contents .dataTables_filter label {
       position: relative;
-      display: inline-block;
+      display: inline-block !important;
+    }
+
+    #contents .dataTables_filter label,
+    #contents .dataTables_filter {
+      font-size: 1rem !important;
     }
 
     #contents .dataTables_filter label::before {
@@ -1021,6 +1092,383 @@ ui <- fluidPage(
       border-right-color: transparent;
       border-radius: 50%;
       animation: spinner-border 2s linear infinite !important;
+    }
+
+    /* ===== TABLEAU SDG ===== */
+    .sdg-table-wrapper {
+      border-radius: 0;
+      background-color: var(--qc-color-white);
+      padding: 0;
+      overflow: hidden;
+      margin: 0;
+      font-size: 0;
+    }
+
+    /* Contrôles en haut (recherche) */
+    .sdg-table-controls {
+      padding: 0 !important;
+      border-bottom: none;
+      margin: 0 !important;
+      gap: 0 !important;
+      min-height: auto !important;
+      height: auto !important;
+      font-size: 1rem;
+    }
+
+    .sdg-table-search-container {
+      flex-shrink: 0;
+      padding: 0 !important;
+      margin: 12px !important;
+      font-size: 1rem;
+    }
+
+    /* Conteneur de scroll horizontal */
+    .sdg-table-scroll-container {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 0px;
+      height: auto;
+      font-size: 0;
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    /* Restaurer la taille de police du tableau */
+    .sdg-table-scroll-container .qc-table {
+      font-size: 1rem;
+    }
+
+    .sdg-table-scroll-container::-webkit-scrollbar {
+      height: 10px;
+    }
+
+    
+
+    .sdg-table-scroll-container::-webkit-scrollbar-thumb {
+      background: var(--qc-color-blue-medium);
+      border-radius: 4px;
+    }
+
+    .sdg-table-scroll-container::-webkit-scrollbar-thumb:hover {
+      background: var(--qc-color-grey-light);
+    }
+
+    .qc-table {
+      border-collapse: collapse;
+      border-spacing: 0;
+      margin: 0 !important;
+      padding: 0;
+      width: 100%;
+      display: table;
+      empty-cells: show;
+      position: relative;
+      top: 0;
+      left: 0;
+    }
+
+    .qc-table thead {
+      background-color: var(--qc-color-blue-medium);
+      position: sticky;
+      z-index: 10;
+      margin: 0;
+      padding: 0;
+      display: table-header-group;
+    }
+
+    .qc-table tbody {
+      display: table-row-group;
+      padding: 0;
+    }
+
+    .qc-table-header-row {
+      border-bottom: 1px solid var(--qc-color-grey-light);
+      display: table-row;
+      padding: 0;
+    }
+
+    .qc-table-header-cell {
+      color: var(--qc-color-white) !important;
+      font-weight: var(--qc-font-weight-bold) !important;
+      font-size: var(--qc-font-size-sm) !important;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      vertical-align: middle !important;
+      height: auto !important;
+      display: table-cell;
+      margin: 0;
+      border: none;
+      padding-right: 24px !important;
+    }
+
+    .qc-table-header-cell::before {
+      content: 'expand_less';
+      position: absolute;
+      right: 2px;
+      top: 25%;
+      opacity: 1;
+      font-family: 'Material Symbols Rounded';
+      line-height: 1;
+      color: var(--qc-color-white);
+      font-variation-settings: 'opsz' 40, 'FILL' 0, 'GRAD' 0;
+    }
+
+    .qc-table-header-cell::after {
+      content: 'expand_more';
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      opacity: 1;
+      font-family: 'Material Symbols Rounded';
+      line-height: 1;
+      color: var(--qc-color-white);
+      font-variation-settings: 'opsz' 40, 'FILL' 0, 'GRAD' 0;
+    }
+
+    .qc-table-header-cell.sorted-asc::before {
+      opacity: 1;
+    }
+
+    .qc-table-header-cell.sorted-asc::after {
+      opacity: 0.3;
+    }
+
+    .qc-table-header-cell.sorted-desc::before {
+      opacity: 0.3;
+    }
+
+    .qc-table-header-cell.sorted-desc::after {
+      opacity: 1;
+    }
+
+    .qc-table-row {
+      transition: background-color 0.2s;
+      display: table-row;
+      margin: 0;
+      padding: 0;
+    }
+
+    .qc-table-row:hover {
+      background-color: var(--qc-color-blue-pale);
+    }
+
+    .qc-table-row:nth-child(even) {
+      background-color: var(--qc-color-grey-pale);
+    }
+
+    .qc-table-row:nth-child(even):hover {
+      background-color: var(--qc-color-blue-pale);
+    }
+
+    .qc-table-cell {
+      padding: 0.4rem 0.8rem !important;
+      color: var(--qc-color-text-primary) !important;
+      font-size: var(--qc-font-size-sm) !important;
+      word-wrap: break-word;
+      vertical-align: middle !important;
+      line-height: 1.8 !important;
+      display: table-cell;
+      margin: 0;
+      border: none;
+    }
+
+    .sdg-table-search-input {
+      border: 1px solid var(--qc-color-grey-light) !important;
+      border-radius: 0 !important;
+      background-color: var(--qc-color-white) !important;
+      color: var(--qc-color-text-primary) !important;
+      font-size: var(--qc-font-size-sm) !important;
+      padding: 8px 12px 8px 40px !important;
+      min-height: 36px;
+      width: 250px;
+    }
+
+    .sdg-table-search-input:focus {
+      outline: none;
+      border-color: var(--qc-color-blue-piv) !important;
+      box-shadow: 0 0 0 3px var(--qc-color-blue-pale) !important;
+    }
+
+    /* Pied de page */
+    .sdg-table-footer {
+      border-top: none;
+      background-color: var(--qc-color-white);
+      font-size: 1rem;
+      display: block;
+    }
+
+    .sdg-table-info {
+      text-align: left;
+      color: var(--qc-color-text-primary);
+      margin: 10px;
+      display: block;
+      line-height: 1;
+      font-size: var(--qc-font-size-md);
+      padding: 8px 0;
+    }
+
+    /* Pagination */
+    .sdg-table-pagination {
+      display: flex;
+      margin: 10px;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 1rem;
+    }
+
+    .sdg-pagination-item {
+      cursor: pointer;
+      color: var(--qc-color-blue-piv);
+      text-decoration: none;
+      font-size: var(--qc-font-size-sm);
+      padding: 2px 4px;
+      transition: all 0.2s;
+      user-select: none;
+    }
+
+    .sdg-pagination-item:hover {
+      color: var(--qc-color-blue-dark);
+      text-decoration: underline;
+    }
+
+    .sdg-pagination-item.active {
+      color: var(--qc-color-blue-dark);
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .sdg-pagination-ellipsis {
+      color: var(--qc-color-grey-medium);
+      font-size: var(--qc-font-size-sm);
+      padding: 2px 4px;
+      user-select: none;
+      cursor: default;
+    }
+
+    .sdg-pagination-nav {
+      cursor: pointer;
+      color: var(--qc-color-blue-piv);
+      text-decoration: none;
+      font-size: var(--qc-font-size-md);
+      padding: 2px 4px;
+      transition: all 0.2s;
+      user-select: none;
+      font-weight: bold;
+    }
+
+    .sdg-pagination-nav:hover {
+      color: var(--qc-color-blue-dark);
+      text-decoration: none;
+    }
+
+    .qc-pagination-btn {
+      min-width: 36px;
+      height: 36px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: right;
+      text-decoration: none;
+      border: 1px solid var(--qc-color-blue-piv);
+      background-color: var(--qc-color-white);
+      color: var(--qc-color-blue-piv);
+      cursor: pointer;
+      border-radius: 0;
+      font-size: var(--qc-font-size-sm);
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .qc-pagination-btn:hover {
+      background-color: var(--qc-color-blue-pale);
+    }
+
+    .qc-pagination-btn.active {
+      background-color: var(--qc-color-blue-piv);
+      color: var(--qc-color-white);
+      font-weight: bold;
+    }
+
+    .material-symbols-rounded {
+      font-variation-settings: 'opsz' 40, 'FILL' 0, 'GRAD' 0;
+      color: var(--qc-color-text-primary);
+    }
+
+    .qc-button .material-symbols-rounded {
+      color: inherit;
+    }
+
+    /* ===== CORRECTION ESPACES TABLEAU SDG ===== */
+    /* Override du CSS gouvernemental qui met trop d'espace vertical */
+    .sdg-table-wrapper .qc-table thead th {
+      vertical-align: middle !important;
+      padding-top: 0.6rem !important;
+      padding-bottom: 0.6rem !important;
+      height: 2.4rem !important;
+      line-height: 2 !important;
+    }
+
+    .sdg-table-wrapper .qc-table tbody tr td {
+      padding-top: 0.6rem !important;
+      padding-bottom: 0.6rem !important;
+      vertical-align: middle !important;
+    }
+
+    /* Écraser tout padding/margin du conteneur parent pour éliminer les espaces blancs */
+    .sdg-card-body .sdg-table-wrapper {
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    /* S'assurer que le tableau prend toute la largeur */
+    .sdg-table-scroll-container {
+      margin: 0 !important;
+      padding: 0 !important;
+      display: block;
+      line-height: 1;
+    }
+
+    /* Écraser les marges des contrôles et du footer */
+    .sdg-table-controls {
+      margin: 0 !important;
+      padding: 0 !important;
+      line-height: 1;
+      min-height: auto;
+      height: auto;
+    }
+
+    .sdg-table-footer {
+      margin: 0 !important;
+      padding: 0 !important;
+      line-height: 1;
+    }
+
+    /* Supprimer tout espacement entre les divs du wrapper */
+    .sdg-table-wrapper > div {
+      margin: 0 !important;
+      padding: 0 !important;
+      line-height: 1;
+      font-size: 0;
+      display: block;
+    }
+
+    /* Restaurer la taille de police des enfants */
+    .sdg-table-wrapper > div > * {
+      font-size: 1rem;
+    }
+
+    /* Restaurer la taille de police du texte info (qui est imbriqué plus profondément) */
+    .sdg-table-info {
+      font-size: var(--qc-font-size-sm) !important;
+    }
+
+    .sdg-table-pagination {
+      font-size: var(--qc-font-size-sm) !important;
     }
 
     ")),
@@ -1403,7 +1851,8 @@ server <- function(input, output, session) {
                       class = "collapse show",
 
                       div(class = "sdg-card-body py-0 fs-5",
-                          DTOutput("contents")
+                          # Barre de recherche et tableau (affichés seulement après import)
+                          uiOutput("table_with_search")
                       )
                     )
                 )
@@ -1733,50 +2182,6 @@ server <- function(input, output, session) {
     read.csv(input$file$datapath)
   })
 
-  # Affichage du tableau de donnée
-  output$contents <- renderDT({
-    req(data())
-    datatable(data(),
-              options = list(
-                pageLength = 10,
-                scrollX = TRUE,
-                autoWidth = TRUE,
-                dom = 'Bfrtip',
-                buttons = c('copy', 'csv', 'excel'),
-                language = list(
-                  url = 'https://cdn.datatables.net/plug-ins/1.10.11/i18n/French.json',
-                  search = "",
-                  searchPlaceholder = "Rechercher"
-                )
-              ),
-              rownames = FALSE,
-              filter = 'none',
-              class = 'stripe hover nowrap',
-              callback = JS(
-                "var api = table;",
-                "var $container = $(api.table().container());",
-                "var $head = $container.find('.dataTables_scrollHead thead');",
-                "if ($head.length === 0) { $head = $(api.table().header()).closest('thead'); }",
-                "if ($head.find('tr.dt-column-filters').length === 0) {",
-                "  var $row = $('<tr class=\"dt-column-filters\"></tr>');",
-                "  api.columns().every(function(colIdx) {",
-                "    var $th = $('<th></th>');",
-                "    var $input = $('<input type=\"text\" class=\"form-control form-control-sm\" placeholder=\"Filtrer\" />');",
-                "    $input.on('keyup change', function() {",
-                "      var val = this.value || '';",
-                "      if (api.column(colIdx).search() !== val) {",
-                "        api.column(colIdx).search(val).draw();",
-                "      }",
-                "    });",
-                "    $th.append($input);",
-                "    $row.append($th);",
-                "  });",
-                "  $head.append($row);",
-                "}"
-              )
-    )
-  }, server = FALSE)
-
   rv <- reactiveValues(
     data_valid = FALSE,
     extraction_choice_made = FALSE,
@@ -1793,7 +2198,9 @@ server <- function(input, output, session) {
     listeEspece = NULL,
     simulation_terminee = FALSE,
     show_grade2 = FALSE,
-    show_grade3 = FALSE
+    show_grade3 = FALSE,
+    table_sort_column = NULL,
+    table_sort_direction = "asc"
   )
 
   # Fonction réactive pour lire le fichier CSV
@@ -1946,6 +2353,117 @@ server <- function(input, output, session) {
       }
   })
 
+  # Observateurs pour gérer le tri du tableau
+  observeEvent(input$table_sort_column_data_table, {
+    rv$table_sort_column <- input$table_sort_column_data_table
+  })
+  
+  observeEvent(input$table_sort_direction_data_table, {
+    rv$table_sort_direction <- input$table_sort_direction_data_table
+  })
+
+  # Affichage du tableau de donnée
+  # Utiliser debounce pour éviter de retarder le rendu pour chaque frappe
+  search_query_debounced <- reactive({
+    input$table_search_data_table %||% ""
+  }) %>% debounce(300)  # Attendre 300ms après la dernière frappe
+  
+  output$contents <- renderUI({
+    req(data())
+    
+    df <- data()
+    page_size <- 10
+    
+    # Récupérer la requête de recherche (défaut vide)
+    search_query <- search_query_debounced()
+    
+    # Filtrer les données selon la recherche si présente
+    if (nchar(search_query) > 0) {
+      # Convertir la recherche en minuscules pour une comparaison insensible à la casse
+      search_lower <- tolower(search_query)
+      
+      # Filtrer les lignes qui contiennent la requête dans n'importe quelle colonne
+      rows_match <- apply(df, 1, function(row) {
+        any(grepl(search_lower, tolower(as.character(row)), fixed = TRUE))
+      })
+      df <- df[rows_match, ]
+    }
+    
+    # Appliquer le tri si une colonne est sélectionnée
+    if (!is.null(rv$table_sort_column) && rv$table_sort_column %in% names(df)) {
+      if (rv$table_sort_direction == "desc") {
+        df <- df[order(df[[rv$table_sort_column]], decreasing = TRUE), ]
+      } else {
+        df <- df[order(df[[rv$table_sort_column]]), ]
+      }
+      # Réinitialiser l'index des lignes
+      rownames(df) <- NULL
+    }
+    
+    total_rows <- nrow(df)
+    
+    # Récupérer la page actuelle (défaut 1)
+    current_page <- input$table_page_data_table %||% 1
+    if (current_page < 1) current_page <- 1
+    
+    # Calculer l'index de début et fin
+    start_idx <- (current_page - 1) * page_size + 1
+    end_idx <- min(current_page * page_size, total_rows)
+    
+    if (start_idx > total_rows) {
+      start_idx <- 1
+      end_idx <- min(page_size, total_rows)
+    }
+    
+    # Récupérer les données à afficher
+    df_display <- df[start_idx:end_idx, ]
+    
+    # Passer le numéro de page et les totaux
+    sdg_table(
+      data = df_display,
+      id = "data-table",
+      searchable = TRUE,
+      sortable = FALSE,
+      paginated = TRUE,
+      page_size = page_size,
+      current_page = current_page,
+      total_rows = total_rows,
+      sorted_column = rv$table_sort_column,
+      sorted_direction = rv$table_sort_direction
+    )
+  })
+
+  # Afficher la barre de recherche + tableau seulement après validation des données
+  output$table_with_search <- renderUI({
+    # N'afficher que si les données sont valides
+    if (!rv$data_valid) {
+      return(NULL)
+    }
+    
+    # Afficher la barre de recherche et le tableau
+    list(
+      # Barre de recherche (créée une seule fois)
+      div(class = "sdg-table-controls mb-0 d-flex justify-content-end align-items-center",
+          div(class = "sdg-table-search-container",
+              div(class = "position-relative",
+                  tags$input(
+                    type = "text",
+                    class = "form-control sdg-table-search-input",
+                    id = "data-table-search",
+                    placeholder = "Rechercher"
+                  ),
+                  tags$span(
+                    class = "material-symbols-rounded position-absolute",
+                    style = "left: 12px; top: 50%; transform: translateY(-50%); font-size: 20px; pointer-events: none;",
+                    "search"
+                  )
+              )
+          )
+      ),
+      # Contenu du tableau (mise à jour uniquement du contenu, pas de l'input)
+      uiOutput("contents")
+    )
+  })
 
   # Modifier la question d'extraction pour inclure les trois options
   observe({
