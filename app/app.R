@@ -550,19 +550,23 @@ ui <- fluidPage(
     padding: 0 ;}
 
     .bootstrap-select .filter-option-inner-inner {
-    font-size: 0.85em;}
+    font-size: var(--qc-font-size-sm);}
     .bootstrap-select .dropdown-menu li a {
-     padding-bottom: 6px;padding-top: 6px;line-height: 0.8;min-height: unset }")),
+     padding-bottom: 6px;padding-top: 6px;line-height: 0.8;min-height: unset;font-size: var(--qc-font-size-sm); }")),
 
     tags$style(HTML("
     .bootstrap-select .bs-actionsbox {
-    padding: 2px; }
+    padding: 2px 2px 0px 2px !important;
+    margin-bottom: 2px !important;}
     .bootstrap-select .bs-actionsbox .btn-group {
     display: flex !important;
     flex-direction: row;width: 100%;gap: 1px; }
     .bootstrap-select .bs-actionsbox .btn {
-    display: flex;justify-content: center;align-items: center; }")),
-
+    display: flex;justify-content: center;align-items: center; font-size: var(--qc-font-size-sm);}
+    .bootstrap-select .bs-actionsbox .btn {
+    display: flex; justify-content: center; align-items: center;font-size: var(--qc-font-size-sm);
+    padding: 4px 8px !important; min-height: 28px !important;line-height: 1 !important;height: 28px !important; }")),
+    
   tags$style(HTML("
   .bootstrap-select {
   width: 100%; }")),
@@ -2491,25 +2495,12 @@ server <- function(input, output, session) {
   # Réactive pour les filtres du tableau
   table_filters <- reactive({
     filters_json <- input$table_filters_data_table %||% "{}"
-    cat("DEBUG: Filters JSON reçus:", filters_json, "\n")
     tryCatch(
       jsonlite::fromJSON(filters_json),
       error = function(e) {
-        cat("DEBUG: Erreur parsing JSON:", e$message, "\n")
         list()
       }
     )
-  })
-  
-  # Déboguer les filtres reçus
-  observe({
-    filters <- table_filters()
-    if (length(filters) > 0) {
-      cat("DEBUG: Filtres appliqués:\n")
-      print(filters)
-    } else {
-      cat("DEBUG: Aucun filtre\n")
-    }
   })
 
   # Affichage du tableau de donnée
@@ -3573,12 +3564,12 @@ server <- function(input, output, session) {
 
       div(class= "small",
           div(class = "fw-bold text-body mb-1",
-              "Décennie de coupe: "
+              "Année de coupe: "
           ),
         selectInput(
           "decennie_coupe",
           label = NULL,
-          choices = setNames( 0:(horizon - 1), paste("Décennie", 0:(horizon - 1), "-", 1:horizon)
+          choices = setNames( 0:(horizon - 1), paste(0:(horizon - 1) * 10, "an(s)")
           ),selected = NULL
         ),
         div(class = "fw-bold text-body mb-1",
