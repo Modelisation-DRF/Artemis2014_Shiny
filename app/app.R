@@ -421,11 +421,11 @@ ui <- fluidPage(
         e.preventDefault();
         var page = $(this).data('page');
         var tableId = $(this).closest('.sdg-table-pagination').attr('id').replace('-pagination', '');
-        
+
         // Mettre à jour les boutons/items actifs
         $(this).closest('.sdg-table-pagination').find('.qc-pagination-btn, .sdg-pagination-item').removeClass('active');
         $(this).addClass('active');
-        
+
         // Envoyer la requête au serveur pour changer de page
         // Remplacer les tirets par des underscores pour le nom de la variable Shiny
         var inputName = 'table_page_' + tableId.replace(/-/g, '_');
@@ -435,13 +435,13 @@ ui <- fluidPage(
       // Gérer la recherche dans les tableaux SDG
       $(document).on('keyup', '.sdg-table-search-input', function(e) {
         var searchQuery = $(this).val();
-        var inputId = $(this).attr('id');  
-        var tableId = inputId.replace('-search', '');  
-        
+        var inputId = $(this).attr('id');
+        var tableId = inputId.replace('-search', '');
+
         // Envoyer la requête de recherche au serveur
         var inputName = 'table_search_' + tableId.replace(/-/g, '_');
         Shiny.onInputChange(inputName, searchQuery);
-        
+
         // Réinitialiser à la page 1 lors de la recherche
         var pageInputName = 'table_page_' + tableId.replace(/-/g, '_');
         Shiny.onInputChange(pageInputName, 1);
@@ -452,20 +452,20 @@ ui <- fluidPage(
         e.preventDefault();
         var $headerCell = $(this);
         var $headerRow = $headerCell.closest('.qc-table-header-row');
-        
+
         // Déterminer le nom de la colonne cliquée
         var columnName = $headerCell.text().trim();
-        
+
         // Basculer entre asc et desc
         var isSortedAsc = $headerCell.hasClass('sorted-asc');
         var isSortedDesc = $headerCell.hasClass('sorted-desc');
-        
+
         // Déterminer la nouvelle direction de tri
         var newDirection = 'asc';
         if (isSortedAsc) {
           newDirection = 'desc';
         }
-        
+
         // Envoyer l'info de tri au serveur
         Shiny.onInputChange('table_sort_column_data_table', columnName);
         Shiny.onInputChange('table_sort_direction_data_table', newDirection);
@@ -475,44 +475,44 @@ ui <- fluidPage(
       // Stockage des valeurs de filtres en mémoire
       var filterValues = {};
       var filterTimers = {}; // Pour gérer les debounce par table
-      
+
       // Gérer les filtres par colonne avec debounce
       $(document).on('keyup', '.qc-table-filter-input', function(e) {
         var $input = $(this);
-        var tableId = $input.data('table');  
-        var columnName = $input.data('column');  
+        var tableId = $input.data('table');
+        var columnName = $input.data('column');
         var filterValue = $input.val();
-        
+
         // Stocker la valeur en mémoire
         if (!filterValues[tableId]) {
           filterValues[tableId] = {};
         }
         filterValues[tableId][columnName] = filterValue;
-        
+
         // Annuler le timer précédent pour ce tableau
         if (filterTimers[tableId]) {
           clearTimeout(filterTimers[tableId]);
         }
-        
+
         // Créer un nouveau timer avec debounce de 500ms
         filterTimers[tableId] = setTimeout(function() {
           console.log('Filter debounce triggered for table:', tableId);
-          
+
           // Créer un objet avec tous les filtres du tableau
           var allFilters = filterValues[tableId] || {};
-          
+
           console.log('Sending filters for table ' + tableId + ':', allFilters);
-          
+
           // Envoyer les filtres au serveur sous forme JSON
           var inputName = 'table_filters_' + tableId.replace(/-/g, '_');
           Shiny.onInputChange(inputName, JSON.stringify(allFilters));
-          
+
           // Réinitialiser à la page 1 lors du filtrage
           var pageInputName = 'table_page_' + tableId.replace(/-/g, '_');
           Shiny.onInputChange(pageInputName, 1);
         }, 800); // Attendre 800ms après la dernière frappe
       });
-      
+
       // Restaurer les valeurs des filtres après chaque mise à jour du contenu
       $(document).on('shiny:recalculated', '#contents', function() {
         console.log('Contents recalculated, restoring filter values:', filterValues);
@@ -532,7 +532,7 @@ ui <- fluidPage(
           }
         }
       });
-      
+
       // Vérifier au chargement si les filtres existent
       $(document).ready(function() {
         var filterCount = $('.qc-table-filter-input').length;
@@ -566,7 +566,7 @@ ui <- fluidPage(
     .bootstrap-select .bs-actionsbox .btn {
     display: flex; justify-content: center; align-items: center;font-size: var(--qc-font-size-sm);
     padding: 4px 8px !important; min-height: 28px !important;line-height: 1 !important;height: 28px !important; }")),
-    
+
   tags$style(HTML("
   .bootstrap-select {
   width: 100%; }")),
@@ -1010,7 +1010,7 @@ ui <- fluidPage(
     #contents .dataTables_scrollBody {
       overflow-x: scroll !important;
       scrollbar-gutter: stable;
-      
+
     }
 
     #contents .dataTables_scrollBody::-webkit-scrollbar {
@@ -1224,7 +1224,7 @@ ui <- fluidPage(
       height: 10px;
     }
 
-    
+
 
     .sdg-table-scroll-container::-webkit-scrollbar-thumb {
       background: var(--qc-color-grey-light);
@@ -2171,8 +2171,8 @@ server <- function(input, output, session) {
                                     "typeBillonnage",
                                     label = NULL,
                                     choices = list(
-                                      "DHP_Régionalisé" = "DHP",
-                                      "DHP_Provincial" = "DHP2015"
+                                      "DHP Régionalisé" = "DHP",
+                                      "DHP Provincial" = "DHP2015"
                                     ))
                               )
                           ),
@@ -2487,7 +2487,7 @@ server <- function(input, output, session) {
   observeEvent(input$table_sort_column_data_table, {
     rv$table_sort_column <- input$table_sort_column_data_table
   })
-  
+
   observeEvent(input$table_sort_direction_data_table, {
     rv$table_sort_direction <- input$table_sort_direction_data_table
   })
@@ -2508,28 +2508,28 @@ server <- function(input, output, session) {
   search_query_debounced <- reactive({
     input$table_search_data_table %||% ""
   }) %>% debounce(300)  # Attendre 300ms après la dernière frappe
-  
+
   output$contents <- renderUI({
     req(data())
-    
+
     df <- data()
     page_size <- 10
-    
+
     # Récupérer la requête de recherche (défaut vide)
     search_query <- search_query_debounced()
-    
+
     # Filtrer les données selon la recherche si présente
     if (nchar(search_query) > 0) {
       # Convertir la recherche en minuscules pour une comparaison insensible à la casse
       search_lower <- tolower(search_query)
-      
+
       # Filtrer les lignes qui contiennent la requête dans n'importe quelle colonne
       rows_match <- apply(df, 1, function(row) {
         any(grepl(search_lower, tolower(as.character(row)), fixed = TRUE))
       })
       df <- df[rows_match, ]
     }
-    
+
     # Appliquer les filtres par colonne
     filters <- table_filters()
     if (length(filters) > 0) {
@@ -2547,7 +2547,7 @@ server <- function(input, output, session) {
       # Réinitialiser l'index des lignes
       rownames(df) <- NULL
     }
-    
+
     # Appliquer le tri si une colonne est sélectionnée
     if (!is.null(rv$table_sort_column) && rv$table_sort_column %in% names(df)) {
       if (rv$table_sort_direction == "desc") {
@@ -2558,25 +2558,25 @@ server <- function(input, output, session) {
       # Réinitialiser l'index des lignes
       rownames(df) <- NULL
     }
-    
+
     total_rows <- nrow(df)
-    
+
     # Récupérer la page actuelle (défaut 1)
     current_page <- input$table_page_data_table %||% 1
     if (current_page < 1) current_page <- 1
-    
+
     # Calculer l'index de début et fin
     start_idx <- (current_page - 1) * page_size + 1
     end_idx <- min(current_page * page_size, total_rows)
-    
+
     if (start_idx > total_rows) {
       start_idx <- 1
       end_idx <- min(page_size, total_rows)
     }
-    
+
     # Récupérer les données à afficher
     df_display <- df[start_idx:end_idx, ]
-    
+
     # Passer le numéro de page et les totaux
     sdg_table(
       data = df_display,
@@ -2599,7 +2599,7 @@ server <- function(input, output, session) {
     if (!rv$data_valid) {
       return(NULL)
     }
-    
+
     # Afficher la barre de recherche et le tableau
     list(
       # Barre de recherche (créée une seule fois)
@@ -3837,7 +3837,7 @@ server <- function(input, output, session) {
   # Affichage des vecteurs actuels
   output$display_coupes <- renderText({
     if (!is.null(rv$coupe_on_vector) && length(rv$coupe_on_vector) > 0) {
-      coupe_display <- ifelse(is.na(rv$coupe_on_vector), "NA", as.character(rv$coupe_on_vector))
+      coupe_display <- ifelse(is.na(rv$coupe_on_vector), "S.O.", as.character(rv$coupe_on_vector))
       paste0("Coupe: [", paste(coupe_display, collapse = ", "), "]")
     } else {
       "Aucune configuration"
@@ -3849,7 +3849,7 @@ server <- function(input, output, session) {
       modif_display <- sapply(seq_along(rv$coupe_modif_vector), function(i) {
         x <- rv$coupe_modif_vector[[i]]
         if (is.null(x) || (length(x) == 1 && is.na(x))) {
-          "NA"
+          "S.O."
         } else if (is.numeric(x) && length(x) == 1) {
           paste0(x, "%")
         } else if (is.data.frame(x) && nrow(x) > 0) {
@@ -4221,7 +4221,7 @@ server <- function(input, output, session) {
       updateSelectInput(
         session,
         "espece",
-        choices = c("TOT", listeEspece),
+        choices = c("Total" = "TOT", listeEspece),
         selected = "TOT"
       )
 
